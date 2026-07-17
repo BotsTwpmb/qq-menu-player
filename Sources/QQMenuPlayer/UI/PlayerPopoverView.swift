@@ -2,9 +2,11 @@ import SwiftUI
 
 public struct PlayerPopoverView: View {
     @Bindable private var store: PlayerStore
+    private let onQuit: () -> Void
 
-    public init(store: PlayerStore) {
+    public init(store: PlayerStore, onQuit: @escaping () -> Void = {}) {
         self.store = store
+        self.onQuit = onQuit
     }
 
     public var body: some View {
@@ -46,12 +48,30 @@ public struct PlayerPopoverView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Image(systemName: store.favoriteStatus.symbolName)
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(favoriteColor)
-                .frame(width: 24, height: 24)
-                .accessibilityLabel(store.favoriteStatus.accessibilityLabel)
-                .help(store.favoriteStatus.accessibilityLabel)
+            VStack(spacing: 8) {
+                Image(systemName: store.favoriteStatus.symbolName)
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(favoriteColor)
+                    .frame(width: 24, height: 24)
+                    .accessibilityLabel(store.favoriteStatus.accessibilityLabel)
+                    .help(store.favoriteStatus.accessibilityLabel)
+
+                Menu {
+                    Button("退出 QQ Menu Player", role: .destructive) {
+                        onQuit()
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 24, height: 24)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("更多")
+                .accessibilityLabel("更多")
+            }
         }
         .frame(height: 104)
     }

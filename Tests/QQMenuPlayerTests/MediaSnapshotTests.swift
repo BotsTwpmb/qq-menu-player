@@ -26,6 +26,18 @@ struct MediaSnapshotTests {
         }
     }
 
+    @Test("Decodes the ISO 8601 timestamp emitted by the real adapter")
+    func decodesISO8601Timestamp() throws {
+        let event = try MediaRemoteDecoding.decode(
+            line: #"{"type":"data","diff":false,"payload":{"bundleIdentifier":"com.tencent.QQMusicMac","playing":true,"title":"我不难过","timestamp":"2026-07-17T07:31:29Z"}}"#
+        )
+
+        let expected = try #require(
+            ISO8601DateFormatter().date(from: "2026-07-17T07:31:29Z")
+        )
+        #expect(event.snapshot.timestamp == expected.timeIntervalSince1970)
+    }
+
     @Test("Missing artwork does not reject otherwise valid media")
     func acceptsMissingArtwork() throws {
         let event = try MediaRemoteDecoding.decode(

@@ -37,7 +37,7 @@ public enum MediaRemoteDecoding {
                 album: payload.album ?? "",
                 duration: max(0, payload.duration ?? 0),
                 elapsedTime: max(0, payload.elapsedTime ?? 0),
-                timestamp: payload.timestamp,
+                timestamp: payload.timestamp?.value,
                 artworkData: payload.artworkData.flatMap { Data(base64Encoded: $0) },
                 artworkMimeType: payload.artworkMimeType,
                 contentItemIdentifier: payload.contentItemIdentifier,
@@ -59,11 +59,28 @@ private struct WireSnapshot: Decodable {
     let album: String?
     let duration: TimeInterval?
     let elapsedTime: TimeInterval?
-    let timestamp: TimeInterval?
+    let timestamp: LossyTimestamp?
     let artworkData: String?
     let artworkMimeType: String?
     let contentItemIdentifier: String?
     let uniqueIdentifier: String?
+}
+
+private struct LossyTimestamp: Decodable {
+    let value: TimeInterval?
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let seconds = try? container.decode(TimeInterval.self) {
+            value = seconds
+            return
+        }
+        if let string = try? container.decode(String.self) {
+            value = ISO8601DateFormatter().date(from: string)?.timeIntervalSince1970
+            return
+        }
+        value = nil
+    }
 }
 
 public enum MediaCommand: Sendable, Equatable {

@@ -49,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         updateTimer?.invalidate()
+        playerStore?.stop()
     }
 
     private func configurePopover(store: PlayerStore) {
@@ -56,7 +57,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         popover.contentSize = NSSize(width: 330, height: 285)
         popover.contentViewController = NSHostingController(
-            rootView: PlayerPopoverView(store: store)
+            rootView: PlayerPopoverView(store: store) {
+                NSApp.terminate(nil)
+            }
         )
     }
 

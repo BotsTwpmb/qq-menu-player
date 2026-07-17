@@ -75,6 +75,23 @@ struct PlayerStoreTests {
         #expect(store.snapshot?.playbackState == .playing)
     }
 
+    @Test("Stopping the store cancels the active media stream")
+    func stopCancelsMediaStream() async throws {
+        let media = CancellableMediaController()
+        let store = PlayerStore(
+            media: media,
+            lyrics: DelayedLyricsLookup(delays: [:]),
+            favorites: FavoriteLookupStub(statuses: [:])
+        )
+        store.start()
+        try await Task.sleep(for: .milliseconds(10))
+
+        store.stop()
+        try await Task.sleep(for: .milliseconds(10))
+
+        #expect(media.wasTerminated)
+    }
+
     private func makeStore() -> PlayerStore {
         PlayerStore(
             media: RecordingMediaController(),
@@ -143,5 +160,25 @@ private final class RecordingMediaController: MediaControlling, @unchecked Senda
         lock.withLock { storedCommands.append(command) }
     }
 
+    func testRuntime() async throws {}
+}
+
+private final class CancellableMediaController: MediaControlling, @unchecked Sendable {
+    private let lock = NSLock()
+    private var terminated = false
+
+    var wasTerminated: Bool {
+        lock.withLock { terminated }
+    }
+
+    func events() -> AsyncThrowingStream<NowPlayingSnapshot, any Error> {
+        AsyncThrowingStream { continuation in
+            continuation.onTermination = { [weak self] _ in
+                self?.lock.withLock { self?.terminated = true }
+            }
+        }
+    }
+
+    func send(_ command: MediaCommand) async throws {}
     func testRuntime() async throws {}
 }

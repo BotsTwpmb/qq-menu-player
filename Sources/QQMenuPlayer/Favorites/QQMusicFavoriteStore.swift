@@ -109,7 +109,7 @@ public struct QQMusicFavoriteStore: FavoriteLookingUp, Sendable {
                     return .unknown
                 }
                 if normalize(title) == normalize(song.title),
-                   normalize(artist) == normalize(song.artist) {
+                   artistMatches(snapshotArtist: song.artist, databaseArtist: artist) {
                     candidates.append(FavoriteCandidate(album: album))
                 }
             case SQLITE_DONE:
@@ -144,6 +144,33 @@ public struct QQMusicFavoriteStore: FavoriteLookingUp, Sendable {
             locale: Locale(identifier: "zh_Hans_CN")
         )
         .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func artistMatches(
+        snapshotArtist: String,
+        databaseArtist: String
+    ) -> Bool {
+        let snapshot = normalize(snapshotArtist)
+        let database = normalize(databaseArtist)
+        if snapshot == database { return true }
+
+        let separators = CharacterSet.newlines.union(
+            CharacterSet(charactersIn: "/,、;；")
+        )
+        let snapshotArtists = Set(
+            snapshotArtist
+                .components(separatedBy: separators)
+                .map(normalize)
+                .filter { !$0.isEmpty }
+        )
+        let databaseArtists = Set(
+            databaseArtist
+                .components(separatedBy: separators)
+                .map(normalize)
+                .filter { !$0.isEmpty }
+        )
+        return !snapshotArtists.isEmpty
+            && snapshotArtists.isSubset(of: databaseArtists)
     }
 }
 

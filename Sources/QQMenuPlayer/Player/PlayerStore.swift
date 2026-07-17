@@ -39,6 +39,13 @@ public final class PlayerStore {
         start()
     }
 
+    public func stop() {
+        mediaTask?.cancel()
+        mediaTask = nil
+        enrichmentTask?.cancel()
+        enrichmentTask = nil
+    }
+
     public func apply(
         snapshot newSnapshot: NowPlayingSnapshot,
         now: TimeInterval = Date().timeIntervalSince1970

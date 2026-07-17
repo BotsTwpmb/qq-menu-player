@@ -47,6 +47,29 @@ struct QQMusicFavoriteStoreTests {
         #expect(store.status(for: song) == .liked)
     }
 
+    @Test("MediaRemote primary artist matches a QQ Music multi-artist entry")
+    func primaryArtistMatchesMultiArtistEntry() throws {
+        let fixture = try FavoriteFixture(songs: [
+            .init(
+                id: 790,
+                title: "Floating(feat. Khalid) (filous Remix)",
+                artist: "Alina Baraz\nfilous\nKhalid",
+                album: "Floating (feat. Khalid) [filous Remix]",
+                liked: true
+            )
+        ])
+        defer { fixture.remove() }
+        let store = QQMusicFavoriteStore(databaseURL: fixture.databaseURL)
+        let song = fixture.snapshot(
+            identifier: nil,
+            title: "Floating(feat. Khalid) (filous Remix)",
+            artist: "Alina Baraz",
+            album: "Floating (feat. Khalid) [filous Remix]"
+        )
+
+        #expect(store.status(for: song) == .liked)
+    }
+
     @Test("Ambiguous metadata fallback returns unknown")
     func ambiguousMetadataFallback() throws {
         let fixture = try FavoriteFixture(songs: [
