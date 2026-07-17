@@ -1,0 +1,147 @@
+import Foundation
+import Testing
+@testable import QQMenuPlayer
+
+@Suite("Player store orchestration", .serialized)
+@MainActor
+struct PlayerStoreTests {
+    @Test("Late enrichment from the previous song is discarded")
+    func discardsLateEnrichment() async throws {
+        let lyrics = DelayedLyricsLookup(delays: ["A": 80, "B": 5])
+        let store = PlayerStore(
+            media: RecordingMediaController(),
+            lyrics: lyrics,
+            favorites: FavoriteLookupStub(statuses: ["A": .liked, "B": .notLiked])
+        )
+
+        store.apply(snapshot: song(title: "A"), now: 100)
+        store.apply(snapshot: song(title: "B"), now: 101)
+        try await Task.sleep(for: .milliseconds(120))
+
+        #expect(store.snapshot?.title == "B")
+        #expect(store.lyrics?.currentLine(at: 1)?.text == "B lyric")
+        #expect(store.favoriteStatus == .notLiked)
+    }
+
+    @Test("Playing progress interpolates from remote timestamp and clamps to duration")
+    func progressInterpolationClamps() {
+        let store = makeStore()
+        store.apply(
+            snapshot: song(
+                title: "Progress",
+                duration: 23,
+                elapsed: 20,
+                timestamp: 1_000
+            ),
+            now: 1_000
+        )
+
+        #expect(store.displayElapsed(at: 1_002) == 22)
+        #expect(store.displayElapsed(at: 1_010) == 23)
+    }
+
+    @Test("Non-QQ media collapses and clears song enrichment")
+    func nonQQMediaCollapses() async throws {
+        let store = makeStore()
+        store.apply(snapshot: song(title: "QQ"), now: 100)
+        store.apply(
+            snapshot: NowPlayingSnapshot(
+                bundleIdentifier: "com.apple.Music",
+                playbackState: .playing,
+                title: "Other"
+            ),
+            now: 101
+        )
+        try await Task.sleep(for: .milliseconds(10))
+
+        #expect(store.snapshot == nil)
+        #expect(store.favoriteStatus == .unknown)
+        #expect(store.menuBarState.presentation == .compactIdle)
+    }
+
+    @Test("Controls are forwarded without optimistic playback mutation")
+    func forwardsControls() async throws {
+        let media = RecordingMediaController()
+        let store = PlayerStore(
+            media: media,
+            lyrics: DelayedLyricsLookup(delays: [:]),
+            favorites: FavoriteLookupStub(statuses: [:])
+        )
+        store.apply(snapshot: song(title: "Song"), now: 100)
+
+        try await store.send(.togglePlayPause)
+
+        #expect(media.commands == [.togglePlayPause])
+        #expect(store.snapshot?.playbackState == .playing)
+    }
+
+    private func makeStore() -> PlayerStore {
+        PlayerStore(
+            media: RecordingMediaController(),
+            lyrics: DelayedLyricsLookup(delays: [:]),
+            favorites: FavoriteLookupStub(statuses: [:])
+        )
+    }
+
+    private func song(
+        title: String,
+        duration: TimeInterval = 180,
+        elapsed: TimeInterval = 0,
+        timestamp: TimeInterval? = nil
+    ) -> NowPlayingSnapshot {
+        NowPlayingSnapshot(
+            bundleIdentifier: NowPlayingSnapshot.qqMusicBundleIdentifier,
+            playbackState: .playing,
+            title: title,
+            artist: "Artist",
+            album: "Album",
+            duration: duration,
+            elapsedTime: elapsed,
+            timestamp: timestamp
+        )
+    }
+}
+
+private actor DelayedLyricsLookup: LyricsLookingUp {
+    let delays: [String: Int]
+
+    init(delays: [String: Int]) {
+        self.delays = delays
+    }
+
+    func lyrics(for song: NowPlayingSnapshot) async throws -> LyricsDocument {
+        if let milliseconds = delays[song.title] {
+            try await Task.sleep(for: .milliseconds(milliseconds))
+        }
+        return LyricsDocument(
+            lines: [LyricLine(time: 0, text: "\(song.title) lyric")]
+        )
+    }
+}
+
+private struct FavoriteLookupStub: FavoriteLookingUp {
+    let statuses: [String: FavoriteStatus]
+
+    func status(for song: NowPlayingSnapshot) -> FavoriteStatus {
+        statuses[song.title] ?? .unknown
+    }
+}
+
+private final class RecordingMediaController: MediaControlling, @unchecked Sendable {
+    private let lock = NSLock()
+    private var storedCommands: [MediaCommand] = []
+
+    var commands: [MediaCommand] {
+        lock.withLock { storedCommands }
+    }
+
+    func events() -> AsyncThrowingStream<NowPlayingSnapshot, any Error> {
+        AsyncThrowingStream { $0.finish() }
+    }
+
+    func send(_ command: MediaCommand) async throws {
+        lock.withLock { storedCommands.append(command) }
+    }
+
+    func testRuntime() async throws {}
+}

@@ -160,6 +160,10 @@ public protocol LyricsProvider: Sendable {
     func fetchLyrics(for song: NowPlayingSnapshot) async throws -> String
 }
 
+public protocol LyricsLookingUp: Sendable {
+    func lyrics(for song: NowPlayingSnapshot) async throws -> LyricsDocument
+}
+
 public protocol LyricsCaching: Sendable {
     func value(for key: String) async -> String?
     func insert(_ lyrics: String, for key: String) async
@@ -221,7 +225,7 @@ public actor FileLyricsCache: LyricsCaching {
     }
 }
 
-public actor LyricsService {
+public actor LyricsService: LyricsLookingUp {
     private let providers: [any LyricsProvider]
     private let cache: any LyricsCaching
 
