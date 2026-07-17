@@ -7,15 +7,18 @@ public struct PlayerPopoverView: View {
     @State private var isScrubbing = false
     @State private var isPinned = false
     private let onPinChanged: (Bool) -> Void
+    private let onOpenSettings: () -> Void
     private let onQuit: () -> Void
 
     public init(
         store: PlayerStore,
         onPinChanged: @escaping (Bool) -> Void = { _ in },
+        onOpenSettings: @escaping () -> Void = {},
         onQuit: @escaping () -> Void = {}
     ) {
         self.store = store
         self.onPinChanged = onPinChanged
+        self.onOpenSettings = onOpenSettings
         self.onQuit = onQuit
     }
 
@@ -103,6 +106,14 @@ public struct PlayerPopoverView: View {
                 .accessibilityLabel(isPinned ? "取消固定详情页" : "固定详情页")
 
                 Menu {
+                    Button {
+                        onOpenSettings()
+                    } label: {
+                        Label("设置…", systemImage: "gearshape")
+                    }
+
+                    Divider()
+
                     Button("退出 QQ Menu Player", role: .destructive) {
                         onQuit()
                     }

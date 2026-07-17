@@ -56,3 +56,16 @@ public struct PopoverPresentationPreference: Equatable, Sendable {
         self.isPinned = isPinned
     }
 }
+
+public enum MenuBarPresentationResolver {
+    public static func resolve(
+        base: MenuBarPresentation,
+        playbackState: PlaybackState?,
+        collapsesAfterPause: Bool
+    ) -> MenuBarPresentation {
+        if !collapsesAfterPause, playbackState == .paused {
+            return .expandedPaused(deadline: .infinity)
+        }
+        return base
+    }
+}

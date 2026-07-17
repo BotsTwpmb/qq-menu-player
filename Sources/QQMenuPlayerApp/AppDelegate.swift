@@ -6,9 +6,12 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
+    private let preferences = PlayerPreferences()
+    private let launchAtLogin = LaunchAtLoginController()
     private var playerStore: PlayerStore?
     private var updateTimer: Timer?
     private var popoverPreference = PopoverPresentationPreference()
+    private var settingsWindowController: NSWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -63,6 +66,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 onPinChanged: { [weak self] isPinned in
                     self?.setPopoverPinned(isPinned)
                 },
+                onOpenSettings: { [weak self] in
+                    self?.openSettings()
+                },
                 onQuit: {
                     NSApp.terminate(nil)
                 }
@@ -77,9 +83,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let button = item.button else { return }
 
         let hostingView = NSHostingView(
-            rootView: MenuBarStatusView(store: store) { [weak self] in
-                self?.togglePopover()
-            }
+            rootView: MenuBarStatusView(
+                store: store,
+                preferences: preferences,
+                onOpen: { [weak self] in
+                    self?.togglePopover()
+                }
+            )
         )
         hostingView.frame = button.bounds
         hostingView.autoresizingMask = [.width, .height]
@@ -104,8 +114,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func updatePresentation() {
         guard let store = playerStore, let statusItem else { return }
         store.advanceTime()
+        let presentation = MenuBarPresentationResolver.resolve(
+            base: store.menuBarState.presentation,
+            playbackState: store.snapshot?.playbackState,
+            collapsesAfterPause: preferences.collapsesAfterPause
+        )
         statusItem.length = MenuBarLayout.width(
-            for: store.menuBarState.presentation,
+            for: presentation,
             available: MenuBarLayout.maximumExpandedWidth
         )
     }
@@ -134,6 +149,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.behavior = popoverPreference.dismissesOnOutsideClick
             ? .transient
             : .applicationDefined
+    }
+
+    private func openSettings() {
+        popover.performClose(nil)
+        launchAtLogin.refresh()
+
+        if settingsWindowController == nil {
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 430, height: 300),
+                styleMask: [.titled, .closable],
+                backing: .buffered,
+                defer: false
+            )
+            window.title = "QQ Menu Player 设置"
+            window.isReleasedWhenClosed = false
+            window.center()
+            window.contentViewController = NSHostingController(
+                rootView: SettingsView(
+                    preferences: preferences,
+                    launchAtLogin: launchAtLogin
+                )
+            )
+            settingsWindowController = NSWindowController(window: window)
+        }
+
+        settingsWindowController?.showWindow(nil)
+        settingsWindowController?.window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 }
 

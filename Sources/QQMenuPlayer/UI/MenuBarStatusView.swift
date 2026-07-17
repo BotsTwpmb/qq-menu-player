@@ -2,17 +2,23 @@ import SwiftUI
 
 public struct MenuBarStatusView: View {
     @Bindable private var store: PlayerStore
+    @Bindable private var preferences: PlayerPreferences
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let onOpen: () -> Void
 
-    public init(store: PlayerStore, onOpen: @escaping () -> Void) {
+    public init(
+        store: PlayerStore,
+        preferences: PlayerPreferences,
+        onOpen: @escaping () -> Void
+    ) {
         self.store = store
+        self.preferences = preferences
         self.onOpen = onOpen
     }
 
     public var body: some View {
         Group {
-            switch store.menuBarState.presentation {
+            switch resolvedPresentation {
             case .compactIdle:
                 Button(action: onOpen) {
                     Image(systemName: store.bridgeError == nil ? "waveform" : "waveform.badge.exclamationmark")
@@ -34,6 +40,12 @@ public struct MenuBarStatusView: View {
         let currentLyric = store.lyricWindow(
             at: store.presentationTime
         ).current
+        let secondaryText = preferences.showsMenuBarLyrics
+            ? currentLyric?.text ?? "暂无歌词"
+            : menuBarMetadata
+        let secondaryIdentity = preferences.showsMenuBarLyrics
+            ? lyricIdentity(currentLyric)
+            : "metadata|\(menuBarMetadata)"
 
         return HStack(spacing: 5) {
             Button(action: onOpen) {
@@ -60,11 +72,11 @@ public struct MenuBarStatusView: View {
                     .clipped()
 
                     ZStack(alignment: .leading) {
-                        Text(currentLyric?.text ?? "暂无歌词")
+                        Text(secondaryText)
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
-                            .id(lyricIdentity(currentLyric))
+                            .id(secondaryIdentity)
                             .transition(verticalReplacement)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -97,8 +109,23 @@ public struct MenuBarStatusView: View {
         .animation(reduceMotion ? nil : .smooth(duration: 0.34), value: songIdentity)
         .animation(
             reduceMotion ? nil : .smooth(duration: 0.26),
-            value: currentLyric?.time
+            value: secondaryIdentity
         )
+    }
+
+    private var resolvedPresentation: MenuBarPresentation {
+        MenuBarPresentationResolver.resolve(
+            base: store.menuBarState.presentation,
+            playbackState: store.snapshot?.playbackState,
+            collapsesAfterPause: preferences.collapsesAfterPause
+        )
+    }
+
+    private var menuBarMetadata: String {
+        guard let snapshot = store.snapshot else { return "QQ 音乐" }
+        if !snapshot.artist.isEmpty { return snapshot.artist }
+        if !snapshot.album.isEmpty { return snapshot.album }
+        return "QQ 音乐"
     }
 
     private var verticalReplacement: AnyTransition {

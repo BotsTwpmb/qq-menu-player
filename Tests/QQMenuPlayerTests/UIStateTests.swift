@@ -46,4 +46,31 @@ struct UIStateTests {
         #expect(preference.dismissesOnOutsideClick)
         #expect(!preference.isPinned)
     }
+
+    @Test("Pause collapse preference can keep paused media expanded")
+    func pauseCollapsePreference() {
+        let base = MenuBarPresentation.compactIdle
+
+        #expect(
+            MenuBarPresentationResolver.resolve(
+                base: base,
+                playbackState: .paused,
+                collapsesAfterPause: false
+            ) == .expandedPaused(deadline: .infinity)
+        )
+        #expect(
+            MenuBarPresentationResolver.resolve(
+                base: base,
+                playbackState: .paused,
+                collapsesAfterPause: true
+            ) == .compactIdle
+        )
+        #expect(
+            MenuBarPresentationResolver.resolve(
+                base: base,
+                playbackState: .stopped,
+                collapsesAfterPause: false
+            ) == .compactIdle
+        )
+    }
 }
