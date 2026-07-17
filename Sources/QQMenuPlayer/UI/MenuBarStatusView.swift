@@ -58,8 +58,8 @@ public struct MenuBarStatusView: View {
 
             ZStack(alignment: .leading) {
                 Text(currentLyric?.text ?? "暂无歌词")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                     .id(lyricIdentity(currentLyric))
                     .transition(verticalReplacement)
@@ -84,7 +84,6 @@ public struct MenuBarStatusView: View {
         }
         .padding(.horizontal, 4)
         .frame(height: 22)
-        .opacity(store.snapshot?.playbackState == .paused ? 0.72 : 1)
         .animation(reduceMotion ? nil : .smooth(duration: 0.34), value: songIdentity)
         .animation(
             reduceMotion ? nil : .smooth(duration: 0.26),

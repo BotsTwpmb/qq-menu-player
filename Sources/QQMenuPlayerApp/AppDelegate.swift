@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let popover = NSPopover()
     private var playerStore: PlayerStore?
     private var updateTimer: Timer?
+    private var popoverPreference = PopoverPresentationPreference()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -57,9 +58,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         popover.contentSize = NSSize(width: 330, height: 285)
         popover.contentViewController = NSHostingController(
-            rootView: PlayerPopoverView(store: store) {
-                NSApp.terminate(nil)
-            }
+            rootView: PlayerPopoverView(
+                store: store,
+                onPinChanged: { [weak self] isPinned in
+                    self?.setPopoverPinned(isPinned)
+                },
+                onQuit: {
+                    NSApp.terminate(nil)
+                }
+            )
         )
     }
 
@@ -108,12 +115,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown {
             popover.performClose(nil)
         } else {
+            applyPopoverBehavior()
             popover.show(
                 relativeTo: button.bounds,
                 of: button,
                 preferredEdge: .minY
             )
+            NSApp.activate(ignoringOtherApps: true)
         }
+    }
+
+    private func setPopoverPinned(_ isPinned: Bool) {
+        popoverPreference.setPinned(isPinned)
+        applyPopoverBehavior()
+    }
+
+    private func applyPopoverBehavior() {
+        popover.behavior = popoverPreference.dismissesOnOutsideClick
+            ? .transient
+            : .applicationDefined
     }
 }
 

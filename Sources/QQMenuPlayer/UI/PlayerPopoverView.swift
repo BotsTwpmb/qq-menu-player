@@ -5,10 +5,17 @@ public struct PlayerPopoverView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scrubPosition: TimeInterval = 0
     @State private var isScrubbing = false
+    @State private var isPinned = false
+    private let onPinChanged: (Bool) -> Void
     private let onQuit: () -> Void
 
-    public init(store: PlayerStore, onQuit: @escaping () -> Void = {}) {
+    public init(
+        store: PlayerStore,
+        onPinChanged: @escaping (Bool) -> Void = { _ in },
+        onQuit: @escaping () -> Void = {}
+    ) {
         self.store = store
+        self.onPinChanged = onPinChanged
         self.onQuit = onQuit
     }
 
@@ -75,6 +82,25 @@ public struct PlayerPopoverView: View {
                     .frame(width: 24, height: 24)
                     .accessibilityLabel(store.favoriteStatus.accessibilityLabel)
                     .help(store.favoriteStatus.accessibilityLabel)
+
+                Button {
+                    isPinned.toggle()
+                    onPinChanged(isPinned)
+                } label: {
+                    Image(systemName: isPinned ? "pin.fill" : "pin")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(isPinned ? Color.white : Color.secondary)
+                        .frame(width: 24, height: 24)
+                        .background(
+                            isPinned
+                                ? Color.accentColor
+                                : Color.primary.opacity(0.07)
+                        )
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help(isPinned ? "取消固定详情页" : "固定详情页")
+                .accessibilityLabel(isPinned ? "取消固定详情页" : "固定详情页")
 
                 Menu {
                     Button("退出 QQ Menu Player", role: .destructive) {

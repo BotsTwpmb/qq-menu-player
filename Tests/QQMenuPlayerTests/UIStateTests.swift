@@ -30,4 +30,20 @@ struct UIStateTests {
         #expect(PlayerTimeFormatter.string(from: -1) == "0:00")
         #expect(PlayerTimeFormatter.string(from: 65.8) == "1:05")
     }
+
+    @Test("Popover dismisses outside by default and stays open only when pinned")
+    func popoverPinPreference() {
+        var preference = PopoverPresentationPreference()
+
+        #expect(preference.dismissesOnOutsideClick)
+        #expect(!preference.isPinned)
+
+        preference.setPinned(true)
+        #expect(!preference.dismissesOnOutsideClick)
+        #expect(preference.isPinned)
+
+        preference.setPinned(false)
+        #expect(preference.dismissesOnOutsideClick)
+        #expect(!preference.isPinned)
+    }
 }

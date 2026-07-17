@@ -42,3 +42,17 @@ public enum PlayerTimeFormatter {
         return "\(seconds / 60):\(String(format: "%02d", seconds % 60))"
     }
 }
+
+public struct PopoverPresentationPreference: Equatable, Sendable {
+    public private(set) var isPinned = false
+
+    public init() {}
+
+    public var dismissesOnOutsideClick: Bool {
+        !isPinned
+    }
+
+    public mutating func setPinned(_ isPinned: Bool) {
+        self.isPinned = isPinned
+    }
+}
