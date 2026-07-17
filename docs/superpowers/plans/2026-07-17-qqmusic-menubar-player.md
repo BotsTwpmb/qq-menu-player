@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- Target the user's Apple-silicon Mac running macOS 26.5.1 and QQ Music 10.3.0; set the package deployment floor to macOS 14.
+- Target the user's Apple-silicon Mac running macOS 26.5.1 and QQ Music 10.3.0; v1 uses macOS 26 as its deployment floor because the available standalone Swift 6.3 test runtime requires it.
 - Produce a menu-bar-only app (`LSUIElement=true`) with no Dock icon and no ordinary main window.
 - Playing state uses a 160–190 pt smart bar; paused state remains expanded for exactly 15 seconds, then collapses to a 26 pt icon; unavailable/non-QQ media remains collapsed.
 - The expanded popover is approximately 330 × 285 pt and uses the approved horizontally balanced layout.
@@ -79,7 +79,7 @@ Expected: compilation fails because `MediaRemoteDecoding` and the domain types d
 
 - [ ] **Step 3: Add the package and minimal decoder**
 
-Define a macOS 14 executable target linked with `sqlite3`, a test target, `PlaybackState` as `.playing/.paused/.stopped/.unavailable`, and a sendable `NowPlayingSnapshot`. Decode `payload` with a private `Decodable` wire type, require non-empty `bundleIdentifier` and `title`, default absent numeric values to zero, and base64-decode artwork without failing the entire event.
+Define a macOS 26 executable target linked with `sqlite3`, a Swift Testing target, `PlaybackState` as `.playing/.paused/.stopped/.unavailable`, and a sendable `NowPlayingSnapshot`. Decode `payload` with a private `Decodable` wire type, require non-empty `bundleIdentifier` and `title`, default absent numeric values to zero, and base64-decode artwork without failing the entire event.
 
 ```swift
 public enum MediaRemoteDecoding {
@@ -465,7 +465,7 @@ Expected: exits nonzero because `dist/QQMenuPlayer.app` does not exist.
 
 `build_app.sh` must run `swift build -c release`, recreate only the explicit `dist/QQMenuPlayer.app` path, copy the release executable and resources, copy `Resources/Info.plist`, then ad-hoc sign nested helper/framework items before signing the outer app using `/usr/bin/codesign --force --deep --sign -`. Do not remove or overwrite any path outside `dist/QQMenuPlayer.app` and `.build`.
 
-`Info.plist` must include bundle id `app.qqmenuplayer.QQMenuPlayer`, display name `QQ Menu Player`, `LSUIElement=true`, minimum system version `14.0`, and version `0.1.0`.
+`Info.plist` must include bundle id `app.qqmenuplayer.QQMenuPlayer`, display name `QQ Menu Player`, `LSUIElement=true`, minimum system version `26.0`, and version `0.1.0`.
 
 - [ ] **Step 4: Verify bundle and helper self-test**
 
