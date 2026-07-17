@@ -9,6 +9,7 @@ public final class PlayerStore {
     public private(set) var favoriteStatus: FavoriteStatus = .unknown
     public private(set) var menuBarState: MenuBarState = .initial
     public private(set) var bridgeError: String?
+    public private(set) var presentationTime = Date().timeIntervalSince1970
 
     @ObservationIgnored private let media: any MediaControlling
     @ObservationIgnored private let lyricsLookup: any LyricsLookingUp
@@ -57,6 +58,7 @@ public final class PlayerStore {
 
         let isNewSong = snapshot?.songIdentity != newSnapshot.songIdentity
         snapshot = newSnapshot
+        presentationTime = now
         menuBarState = MenuBarStateMachine.reduce(
             state: menuBarState,
             event: .playbackChanged(newSnapshot.playbackState, now: now)
@@ -79,6 +81,7 @@ public final class PlayerStore {
     public func advanceTime(
         to now: TimeInterval = Date().timeIntervalSince1970
     ) {
+        presentationTime = now
         menuBarState = MenuBarStateMachine.reduce(
             state: menuBarState,
             event: .timeAdvanced(now: now)
@@ -107,6 +110,14 @@ public final class PlayerStore {
 
     public func send(_ command: MediaCommand) async throws {
         try await media.send(command)
+    }
+
+    public func seek(to position: TimeInterval) async throws {
+        guard let snapshot, snapshot.duration > 0 else {
+            throw MediaRemoteError.invalidPayload
+        }
+        let clampedPosition = min(max(0, position), snapshot.duration)
+        try await media.seek(to: clampedPosition)
     }
 
     private func listenForMedia() async {

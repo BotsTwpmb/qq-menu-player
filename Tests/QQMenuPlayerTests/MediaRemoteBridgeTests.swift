@@ -36,6 +36,13 @@ struct MediaRemoteBridgeTests {
         #expect(invocation.arguments.suffix(2) == ["send", commandID])
     }
 
+    @Test("Seek converts seconds to the adapter's microsecond position")
+    func seekInvocation() {
+        let invocation = MediaRemoteInvocation.seek(to: 12.345, paths: paths)
+
+        #expect(invocation.arguments.suffix(2) == ["seek", "12345000"])
+    }
+
     @Test("Line buffer handles partial chunks and skips malformed events")
     func lineBufferHandlesPartialChunks() {
         var buffer = MediaRemoteLineBuffer()

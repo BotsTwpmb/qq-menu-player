@@ -34,6 +34,11 @@ public struct NowPlayingSnapshot: Sendable, Equatable {
     }
 
     public var songIdentity: String {
+        if isQQMusic {
+            return "qq:" + [title, artist, album]
+                .map(normalizedIdentityComponent)
+                .joined(separator: "|")
+        }
         if let contentItemIdentifier, !contentItemIdentifier.isEmpty {
             return "content:\(contentItemIdentifier)"
         }
@@ -41,8 +46,16 @@ public struct NowPlayingSnapshot: Sendable, Equatable {
             return "unique:\(uniqueIdentifier)"
         }
         return [title, artist, album]
-            .map { $0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current) }
+            .map(normalizedIdentityComponent)
             .joined(separator: "|")
+    }
+
+    private func normalizedIdentityComponent(_ value: String) -> String {
+        value.folding(
+            options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
+            locale: Locale(identifier: "zh_Hans_CN")
+        )
+        .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     public init(

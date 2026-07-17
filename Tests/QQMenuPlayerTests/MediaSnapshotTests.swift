@@ -38,6 +38,30 @@ struct MediaSnapshotTests {
         #expect(event.snapshot.timestamp == expected.timeIntervalSince1970)
     }
 
+    @Test("QQ Music temporary UUID changes do not create a false track change")
+    func qqMusicIdentityIgnoresTemporaryUUID() {
+        let first = NowPlayingSnapshot(
+            bundleIdentifier: NowPlayingSnapshot.qqMusicBundleIdentifier,
+            playbackState: .playing,
+            title: "时光倒流二十年",
+            artist: "陈奕迅",
+            album: "幸福",
+            duration: 206,
+            contentItemIdentifier: "B3F5CF9C-2437-41C6-A1DB-7F01130572F3"
+        )
+        let afterSeek = NowPlayingSnapshot(
+            bundleIdentifier: NowPlayingSnapshot.qqMusicBundleIdentifier,
+            playbackState: .paused,
+            title: "时光倒流二十年",
+            artist: "陈奕迅",
+            album: "幸福",
+            duration: 206,
+            contentItemIdentifier: "AAE5DD64-63BA-4610-80C9-4F951D8DFD57"
+        )
+
+        #expect(first.songIdentity == afterSeek.songIdentity)
+    }
+
     @Test("Missing artwork does not reject otherwise valid media")
     func acceptsMissingArtwork() throws {
         let event = try MediaRemoteDecoding.decode(

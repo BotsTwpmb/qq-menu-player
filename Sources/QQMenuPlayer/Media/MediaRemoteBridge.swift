@@ -158,6 +158,21 @@ public struct MediaRemoteInvocation: Sendable, Equatable {
         invocation(paths: paths, commandArguments: ["send", command.commandID])
     }
 
+    public static func seek(
+        to position: TimeInterval,
+        paths: MediaRemoteRuntimePaths
+    ) -> Self {
+        let maximumSeconds = Double(Int64.max) / 1_000_000
+        let safePosition = position.isFinite
+            ? min(max(0, position), maximumSeconds)
+            : 0
+        let microseconds = Int64((safePosition * 1_000_000).rounded())
+        return invocation(
+            paths: paths,
+            commandArguments: ["seek", String(microseconds)]
+        )
+    }
+
     private static func invocation(
         paths: MediaRemoteRuntimePaths,
         commandArguments: [String]
@@ -198,7 +213,14 @@ public struct MediaRemoteLineBuffer: Sendable {
 public protocol MediaControlling: Sendable {
     func events() -> AsyncThrowingStream<NowPlayingSnapshot, any Error>
     func send(_ command: MediaCommand) async throws
+    func seek(to position: TimeInterval) async throws
     func testRuntime() async throws
+}
+
+public extension MediaControlling {
+    func seek(to position: TimeInterval) async throws {
+        throw MediaRemoteError.missingRuntimeResources
+    }
 }
 
 public final class MediaRemoteBridge: MediaControlling, @unchecked Sendable {
@@ -230,6 +252,12 @@ public final class MediaRemoteBridge: MediaControlling, @unchecked Sendable {
     public func send(_ command: MediaCommand) async throws {
         try await run(
             invocation: MediaRemoteInvocation.command(command, paths: paths)
+        )
+    }
+
+    public func seek(to position: TimeInterval) async throws {
+        try await run(
+            invocation: MediaRemoteInvocation.seek(to: position, paths: paths)
         )
     }
 

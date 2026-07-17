@@ -40,6 +40,28 @@ struct PlayerStoreTests {
         #expect(store.displayElapsed(at: 1_010) == 23)
     }
 
+    @Test("Presentation clock advances synchronized lyrics without a media event")
+    func presentationClockAdvancesLyrics() async throws {
+        let store = PlayerStore(
+            media: RecordingMediaController(),
+            lyrics: FixedLyricsLookup(document: LyricsDocument(lines: [
+                LyricLine(time: 0, text: "First"),
+                LyricLine(time: 2, text: "Second")
+            ])),
+            favorites: FavoriteLookupStub(statuses: [:])
+        )
+        store.apply(
+            snapshot: song(title: "Lyrics", elapsed: 0, timestamp: 1_000),
+            now: 1_000
+        )
+        try await Task.sleep(for: .milliseconds(10))
+
+        store.advanceTime(to: 1_002.1)
+
+        #expect(store.presentationTime == 1_002.1)
+        #expect(store.lyricWindow(at: store.presentationTime).current?.text == "Second")
+    }
+
     @Test("Non-QQ media collapses and clears song enrichment")
     func nonQQMediaCollapses() async throws {
         let store = makeStore()
@@ -73,6 +95,22 @@ struct PlayerStoreTests {
 
         #expect(media.commands == [.togglePlayPause])
         #expect(store.snapshot?.playbackState == .playing)
+    }
+
+    @Test("Seeking clamps to the song duration and forwards the position")
+    func forwardsClampedSeek() async throws {
+        let media = RecordingMediaController()
+        let store = PlayerStore(
+            media: media,
+            lyrics: DelayedLyricsLookup(delays: [:]),
+            favorites: FavoriteLookupStub(statuses: [:])
+        )
+        store.apply(snapshot: song(title: "Song", duration: 180), now: 100)
+
+        try await store.seek(to: 250)
+        try await store.seek(to: -10)
+
+        #expect(media.seekPositions == [180, 0])
     }
 
     @Test("Stopping the store cancels the active media stream")
@@ -136,6 +174,18 @@ private actor DelayedLyricsLookup: LyricsLookingUp {
     }
 }
 
+private actor FixedLyricsLookup: LyricsLookingUp {
+    let document: LyricsDocument
+
+    init(document: LyricsDocument) {
+        self.document = document
+    }
+
+    func lyrics(for song: NowPlayingSnapshot) async throws -> LyricsDocument {
+        document
+    }
+}
+
 private struct FavoriteLookupStub: FavoriteLookingUp {
     let statuses: [String: FavoriteStatus]
 
@@ -147,9 +197,14 @@ private struct FavoriteLookupStub: FavoriteLookingUp {
 private final class RecordingMediaController: MediaControlling, @unchecked Sendable {
     private let lock = NSLock()
     private var storedCommands: [MediaCommand] = []
+    private var storedSeekPositions: [TimeInterval] = []
 
     var commands: [MediaCommand] {
         lock.withLock { storedCommands }
+    }
+
+    var seekPositions: [TimeInterval] {
+        lock.withLock { storedSeekPositions }
     }
 
     func events() -> AsyncThrowingStream<NowPlayingSnapshot, any Error> {
@@ -158,6 +213,10 @@ private final class RecordingMediaController: MediaControlling, @unchecked Senda
 
     func send(_ command: MediaCommand) async throws {
         lock.withLock { storedCommands.append(command) }
+    }
+
+    func seek(to position: TimeInterval) async throws {
+        lock.withLock { storedSeekPositions.append(position) }
     }
 
     func testRuntime() async throws {}

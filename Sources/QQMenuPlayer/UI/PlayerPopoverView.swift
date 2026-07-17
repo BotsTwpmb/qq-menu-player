@@ -2,6 +2,9 @@ import SwiftUI
 
 public struct PlayerPopoverView: View {
     @Bindable private var store: PlayerStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var scrubPosition: TimeInterval = 0
+    @State private var isScrubbing = false
     private let onQuit: () -> Void
 
     public init(store: PlayerStore, onQuit: @escaping () -> Void = {}) {
@@ -14,7 +17,7 @@ public struct PlayerPopoverView: View {
             if let error = store.bridgeError {
                 errorView(error)
             } else if let snapshot = store.snapshot {
-                hero(snapshot)
+                animatedHero(snapshot)
                 lyricsView
                 progressView(snapshot)
                 controls
@@ -26,6 +29,23 @@ public struct PlayerPopoverView: View {
         .frame(width: 330, height: 285)
         .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .onChange(of: store.snapshot?.songIdentity) {
+            isScrubbing = false
+            scrubPosition = store.displayElapsed(at: store.presentationTime)
+        }
+    }
+
+    private func animatedHero(_ snapshot: NowPlayingSnapshot) -> some View {
+        ZStack {
+            hero(snapshot)
+                .id(snapshot.songIdentity)
+                .transition(trackReplacement)
+        }
+        .frame(height: 104)
+        .animation(
+            reduceMotion ? nil : .smooth(duration: 0.38),
+            value: snapshot.songIdentity
+        )
     }
 
     private func hero(_ snapshot: NowPlayingSnapshot) -> some View {
@@ -73,35 +93,52 @@ public struct PlayerPopoverView: View {
                 .accessibilityLabel("更多")
             }
         }
-        .frame(height: 104)
     }
 
     private var lyricsView: some View {
-        let window = store.lyricWindow()
-        return VStack(spacing: 3) {
-            Text(window.previous?.text ?? " ")
-                .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
-            Text(window.current?.text ?? "暂未找到歌词")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.primary)
-            Text(window.next?.text ?? " ")
-                .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
+        let window = store.lyricWindow(at: store.presentationTime)
+        return ZStack {
+            VStack(spacing: 3) {
+                Text(window.previous?.text ?? " ")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.tertiary)
+                Text(window.current?.text ?? "暂未找到歌词")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.primary)
+                Text(window.next?.text ?? " ")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.tertiary)
+            }
+            .id(lyricIdentity(window.current))
+            .transition(lyricReplacement)
         }
         .lineLimit(1)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, minHeight: 43, maxHeight: 43)
+        .clipped()
+        .animation(
+            reduceMotion ? nil : .smooth(duration: 0.28),
+            value: window.current?.time
+        )
         .accessibilityElement(children: .combine)
     }
 
     private func progressView(_ snapshot: NowPlayingSnapshot) -> some View {
-        let elapsed = store.displayElapsed()
+        let elapsed = displayedPosition(for: snapshot)
         return VStack(spacing: 3) {
-            ProgressView(
-                value: snapshot.duration > 0 ? elapsed : 0,
-                total: max(snapshot.duration, 1)
+            Slider(
+                value: Binding(
+                    get: { displayedPosition(for: snapshot) },
+                    set: { scrubPosition = $0 }
+                ),
+                in: 0...max(snapshot.duration, 1),
+                onEditingChanged: handleScrubbing
             )
-            .progressViewStyle(.linear)
+            .controlSize(.mini)
+            .tint(.primary)
+            .disabled(snapshot.duration <= 0)
+            .help("点击或拖动以调整播放进度")
+            .accessibilityLabel("播放进度")
+            .accessibilityValue(PlayerTimeFormatter.string(from: elapsed))
             HStack {
                 Text(PlayerTimeFormatter.string(from: elapsed))
                 Spacer()
@@ -109,6 +146,27 @@ public struct PlayerPopoverView: View {
             }
             .font(.system(size: 9, design: .rounded))
             .foregroundStyle(.tertiary)
+        }
+    }
+
+    private func displayedPosition(
+        for snapshot: NowPlayingSnapshot
+    ) -> TimeInterval {
+        if isScrubbing { return scrubPosition }
+        return store.displayElapsed(at: store.presentationTime)
+    }
+
+    private func handleScrubbing(_ editing: Bool) {
+        if editing {
+            scrubPosition = store.displayElapsed(at: store.presentationTime)
+            isScrubbing = true
+            return
+        }
+
+        let requestedPosition = scrubPosition
+        Task {
+            try? await store.seek(to: requestedPosition)
+            isScrubbing = false
         }
     }
 
@@ -173,5 +231,27 @@ public struct PlayerPopoverView: View {
         case .notLiked: .primary
         case .unknown: .secondary
         }
+    }
+
+    private var trackReplacement: AnyTransition {
+        .asymmetric(
+            insertion: .opacity
+                .combined(with: .offset(y: 7))
+                .combined(with: .scale(scale: 0.985)),
+            removal: .opacity
+                .combined(with: .offset(y: -7))
+                .combined(with: .scale(scale: 0.985))
+        )
+    }
+
+    private var lyricReplacement: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.combined(with: .offset(y: 8)),
+            removal: .opacity.combined(with: .offset(y: -8))
+        )
+    }
+
+    private func lyricIdentity(_ line: LyricLine?) -> String {
+        line.map { "\($0.time)|\($0.text)" } ?? "no-current-lyric"
     }
 }
