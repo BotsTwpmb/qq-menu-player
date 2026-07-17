@@ -14,18 +14,19 @@ public struct MenuBarStatusView: View {
         Group {
             switch store.menuBarState.presentation {
             case .compactIdle:
-                Image(systemName: store.bridgeError == nil ? "waveform" : "waveform.badge.exclamationmark")
-                    .font(.system(size: 13, weight: .semibold))
-                    .symbolRenderingMode(.hierarchical)
-                    .frame(width: MenuBarLayout.compactWidth, height: 22)
-                    .accessibilityLabel(store.bridgeError == nil ? "QQ 音乐迷你播放器" : "媒体服务连接失败")
+                Button(action: onOpen) {
+                    Image(systemName: store.bridgeError == nil ? "waveform" : "waveform.badge.exclamationmark")
+                        .font(.system(size: 13, weight: .semibold))
+                        .symbolRenderingMode(.hierarchical)
+                        .frame(width: MenuBarLayout.compactWidth, height: 22)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(store.bridgeError == nil ? "QQ 音乐迷你播放器" : "媒体服务连接失败")
 
             case .expandedPlaying, .expandedPaused:
                 expandedContent
             }
         }
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onOpen)
     }
 
     private var expandedContent: some View {
@@ -35,37 +36,46 @@ public struct MenuBarStatusView: View {
         ).current
 
         return HStack(spacing: 5) {
-            ZStack {
-                ArtworkView(
-                    data: store.snapshot?.artworkData,
-                    size: 18,
-                    cornerRadius: 4
-                )
-                .id(songIdentity)
-                .transition(.opacity.combined(with: .scale(scale: 0.86)))
-            }
-            .frame(width: 18, height: 18)
+            Button(action: onOpen) {
+                HStack(spacing: 5) {
+                    ZStack {
+                        ArtworkView(
+                            data: store.snapshot?.artworkData,
+                            size: 18,
+                            cornerRadius: 4
+                        )
+                        .id(songIdentity)
+                        .transition(.opacity.combined(with: .scale(scale: 0.86)))
+                    }
+                    .frame(width: 18, height: 18)
 
-            ZStack(alignment: .leading) {
-                Text(store.snapshot?.title ?? "QQ 音乐")
-                    .font(.system(size: 11, weight: .semibold))
-                    .lineLimit(1)
-                    .id(songIdentity)
-                    .transition(verticalReplacement)
-            }
-            .frame(maxWidth: 50, alignment: .leading)
-            .clipped()
+                    ZStack(alignment: .leading) {
+                        Text(store.snapshot?.title ?? "QQ 音乐")
+                            .font(.system(size: 11, weight: .semibold))
+                            .lineLimit(1)
+                            .id(songIdentity)
+                            .transition(verticalReplacement)
+                    }
+                    .frame(maxWidth: 50, alignment: .leading)
+                    .clipped()
 
-            ZStack(alignment: .leading) {
-                Text(currentLyric?.text ?? "暂无歌词")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .id(lyricIdentity(currentLyric))
-                    .transition(verticalReplacement)
+                    ZStack(alignment: .leading) {
+                        Text(currentLyric?.text ?? "暂无歌词")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .id(lyricIdentity(currentLyric))
+                            .transition(verticalReplacement)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .clipped()
+                }
+                .contentShape(Rectangle())
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .clipped()
+            .buttonStyle(.plain)
+            .help("打开详情")
+            .accessibilityLabel("打开当前歌曲详情")
 
             Button {
                 Task { try? await store.send(.togglePlayPause) }
