@@ -1,0 +1,33 @@
+import Testing
+@testable import QQMenuPlayer
+
+@Suite("UI state mappings")
+struct UIStateTests {
+    @Test("Favorite states have distinct symbols and labels", arguments: [
+        (FavoriteStatus.liked, "heart.fill", "已喜欢"),
+        (FavoriteStatus.notLiked, "heart", "未喜欢"),
+        (FavoriteStatus.unknown, "heart.slash", "喜欢状态未知")
+    ])
+    func favoriteMappings(
+        status: FavoriteStatus,
+        symbol: String,
+        label: String
+    ) {
+        #expect(status.symbolName == symbol)
+        #expect(status.accessibilityLabel == label)
+    }
+
+    @Test("Collapsed width is fixed and expanded width stays in approved range")
+    func menuBarWidths() {
+        #expect(MenuBarLayout.width(for: .compactIdle, available: 300) == 26)
+        #expect(MenuBarLayout.width(for: .expandedPlaying, available: 300) == 190)
+        #expect(MenuBarLayout.width(for: .expandedPlaying, available: 170) == 170)
+        #expect(MenuBarLayout.width(for: .expandedPaused(deadline: 10), available: 150) == 160)
+    }
+
+    @Test("Unknown media time is formatted without negative values")
+    func timeFormatting() {
+        #expect(PlayerTimeFormatter.string(from: -1) == "0:00")
+        #expect(PlayerTimeFormatter.string(from: 65.8) == "1:05")
+    }
+}
