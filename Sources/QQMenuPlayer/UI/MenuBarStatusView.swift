@@ -41,7 +41,7 @@ public struct MenuBarStatusView: View {
             at: store.presentationTime
         ).current
         let secondaryText = preferences.showsMenuBarLyrics
-            ? currentLyric?.text ?? "暂无歌词"
+            ? currentLyric?.text ?? lyricsPlaceholder
             : menuBarMetadata
         let secondaryIdentity = preferences.showsMenuBarLyrics
             ? lyricIdentity(currentLyric)
@@ -126,6 +126,14 @@ public struct MenuBarStatusView: View {
         if !snapshot.artist.isEmpty { return snapshot.artist }
         if !snapshot.album.isEmpty { return snapshot.album }
         return "QQ 音乐"
+    }
+
+    private var lyricsPlaceholder: String {
+        switch store.lyricsLoadState {
+        case .loading: "正在获取歌词…"
+        case .unavailable: "暂未找到歌词"
+        case .idle, .available: "等待歌词…"
+        }
     }
 
     private var verticalReplacement: AnyTransition {

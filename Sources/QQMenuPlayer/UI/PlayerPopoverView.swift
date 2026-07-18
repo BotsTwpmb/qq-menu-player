@@ -139,7 +139,7 @@ public struct PlayerPopoverView: View {
                 Text(window.previous?.text ?? " ")
                     .font(.system(size: 10))
                     .foregroundStyle(.tertiary)
-                Text(window.current?.text ?? "暂未找到歌词")
+                Text(window.current?.text ?? lyricsPlaceholder)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.primary)
                 Text(window.next?.text ?? " ")
@@ -157,6 +157,14 @@ public struct PlayerPopoverView: View {
             value: window.current?.time
         )
         .accessibilityElement(children: .combine)
+    }
+
+    private var lyricsPlaceholder: String {
+        switch store.lyricsLoadState {
+        case .loading: "正在获取歌词…"
+        case .unavailable: "暂未找到歌词"
+        case .idle, .available: "等待歌词…"
+        }
     }
 
     private func progressView(_ snapshot: NowPlayingSnapshot) -> some View {

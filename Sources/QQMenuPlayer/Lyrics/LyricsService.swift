@@ -228,13 +228,19 @@ public actor FileLyricsCache: LyricsCaching {
 public actor LyricsService: LyricsLookingUp {
     private let providers: [any LyricsProvider]
     private let cache: any LyricsCaching
+    private let maximumAttempts: Int
+    private let retryDelay: Duration
 
     public init(
         providers: [any LyricsProvider],
-        cache: any LyricsCaching
+        cache: any LyricsCaching,
+        maximumAttempts: Int = 3,
+        retryDelay: Duration = .seconds(1)
     ) {
         self.providers = providers
         self.cache = cache
+        self.maximumAttempts = max(1, maximumAttempts)
+        self.retryDelay = retryDelay
     }
 
     public func lyrics(for song: NowPlayingSnapshot) async throws -> LyricsDocument {
@@ -244,15 +250,33 @@ public actor LyricsService: LyricsLookingUp {
             return document
         }
 
-        for provider in providers {
-            try Task.checkCancellation()
-            guard let rawLyrics = try? await provider.fetchLyrics(for: song),
-                  let document = try? LRCParser.parse(rawLyrics) else {
-                continue
+        for attempt in 0..<maximumAttempts {
+            var encounteredRetryableFailure = false
+
+            for provider in providers {
+                try Task.checkCancellation()
+                do {
+                    let rawLyrics = try await provider.fetchLyrics(for: song)
+                    let document = try LRCParser.parse(rawLyrics)
+                    try Task.checkCancellation()
+                    await cache.insert(rawLyrics, for: key)
+                    return document
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch LyricsError.network {
+                    encounteredRetryableFailure = true
+                } catch is URLError {
+                    encounteredRetryableFailure = true
+                } catch {
+                    continue
+                }
             }
-            try Task.checkCancellation()
-            await cache.insert(rawLyrics, for: key)
-            return document
+
+            guard encounteredRetryableFailure,
+                  attempt + 1 < maximumAttempts else {
+                break
+            }
+            try await Task.sleep(for: retryDelay)
         }
 
         throw LyricsError.notFound

@@ -1,11 +1,19 @@
 import Foundation
 import Observation
 
+public enum LyricsLoadState: Sendable, Equatable {
+    case idle
+    case loading
+    case available
+    case unavailable
+}
+
 @MainActor
 @Observable
 public final class PlayerStore {
     public private(set) var snapshot: NowPlayingSnapshot?
     public private(set) var lyrics: LyricsDocument?
+    public private(set) var lyricsLoadState: LyricsLoadState = .idle
     public private(set) var favoriteStatus: FavoriteStatus = .unknown
     public private(set) var menuBarState: MenuBarState = .initial
     public private(set) var bridgeError: String?
@@ -69,6 +77,7 @@ public final class PlayerStore {
         let requestedGeneration = generation
         enrichmentTask?.cancel()
         lyrics = nil
+        lyricsLoadState = .loading
         favoriteStatus = .unknown
         enrichmentTask = Task { [weak self] in
             await self?.enrich(
@@ -154,6 +163,7 @@ public final class PlayerStore {
             return
         }
         lyrics = newLyrics
+        lyricsLoadState = newLyrics == nil ? .unavailable : .available
         favoriteStatus = newFavorite
     }
 
@@ -162,6 +172,7 @@ public final class PlayerStore {
         enrichmentTask?.cancel()
         snapshot = nil
         lyrics = nil
+        lyricsLoadState = .idle
         favoriteStatus = .unknown
         menuBarState = MenuBarStateMachine.reduce(
             state: menuBarState,

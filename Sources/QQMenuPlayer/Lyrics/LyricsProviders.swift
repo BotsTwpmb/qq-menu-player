@@ -40,9 +40,13 @@ public struct LRCLIBLyricsProvider: LyricsProvider {
         request.setValue("QQMenuPlayer/0.1", forHTTPHeaderField: "User-Agent")
 
         let (data, response) = try await client.data(for: request)
-        guard (200..<300).contains(response.statusCode),
-              let payload = try? JSONDecoder().decode(LRCLIBResponse.self, from: data),
-              let lyrics = payload.syncedLyrics,
+        guard (200..<300).contains(response.statusCode) else {
+            throw response.statusCode == 404 ? LyricsError.notFound : LyricsError.network
+        }
+        guard let payload = try? JSONDecoder().decode(LRCLIBResponse.self, from: data) else {
+            throw LyricsError.malformed
+        }
+        guard let lyrics = payload.syncedLyrics,
               !lyrics.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw LyricsError.notFound
         }
@@ -77,11 +81,15 @@ public struct QQMusicLyricsProvider: LyricsProvider {
         request.setValue("QQMenuPlayer/0.1", forHTTPHeaderField: "User-Agent")
 
         let (data, response) = try await client.data(for: request)
-        guard (200..<300).contains(response.statusCode),
-              let payload = try? JSONDecoder().decode(QQLyricsResponse.self, from: data),
+        guard (200..<300).contains(response.statusCode) else {
+            throw LyricsError.network
+        }
+        guard let payload = try? JSONDecoder().decode(QQLyricsResponse.self, from: data),
               let decoded = Data(base64Encoded: payload.lyric),
-              let lyrics = String(data: decoded, encoding: .utf8),
-              !lyrics.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+              let lyrics = String(data: decoded, encoding: .utf8) else {
+            throw LyricsError.malformed
+        }
+        guard !lyrics.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw LyricsError.notFound
         }
         return lyrics
@@ -103,21 +111,44 @@ public struct QQMusicLyricsProvider: LyricsProvider {
         request.setValue("QQMenuPlayer/0.1", forHTTPHeaderField: "User-Agent")
 
         let (data, response) = try await client.data(for: request)
-        guard (200..<300).contains(response.statusCode),
-              let payload = try? JSONDecoder().decode(QQSearchResponse.self, from: data) else {
-            throw LyricsError.notFound
+        guard (200..<300).contains(response.statusCode) else {
+            throw LyricsError.network
+        }
+        guard let payload = try? JSONDecoder().decode(QQSearchResponse.self, from: data) else {
+            throw LyricsError.malformed
         }
 
         let matches = payload.data.song.list.filter { candidate in
             normalize(candidate.songName) == normalize(song.title)
-                && candidate.singers.contains {
-                    normalize($0.name) == normalize(song.artist)
-                }
+                && artistMatches(candidate.singers.map(\.name), songArtist: song.artist)
                 && (song.duration <= 0 || abs(Double(candidate.interval) - song.duration) <= 5)
-                && (song.album.isEmpty || normalize(candidate.albumName) == normalize(song.album))
+        }
+        if !song.album.isEmpty {
+            let albumMatches = matches.filter {
+                normalize($0.albumName) == normalize(song.album)
+            }
+            if albumMatches.count == 1 {
+                return albumMatches[0].songMid
+            }
         }
         guard matches.count == 1 else { throw LyricsError.notFound }
         return matches[0].songMid
+    }
+
+    private func artistMatches(_ singers: [String], songArtist: String) -> Bool {
+        let normalizedSingers = Set(singers.map(normalize))
+        let normalizedArtist = normalize(songArtist)
+        if normalizedSingers.contains(normalizedArtist) { return true }
+
+        let separators = CharacterSet(charactersIn: "/、,&，")
+        let expandedArtist = songArtist
+            .replacingOccurrences(of: " feat. ", with: ",", options: .caseInsensitive)
+            .replacingOccurrences(of: " ft. ", with: ",", options: .caseInsensitive)
+        let artistParts = expandedArtist
+            .components(separatedBy: separators)
+            .map(normalize)
+            .filter { !$0.isEmpty }
+        return artistParts.contains { normalizedSingers.contains($0) }
     }
 
     private func normalize(_ value: String) -> String {

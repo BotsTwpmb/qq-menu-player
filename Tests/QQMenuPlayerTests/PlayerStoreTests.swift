@@ -60,6 +60,22 @@ struct PlayerStoreTests {
 
         #expect(store.presentationTime == 1_002.1)
         #expect(store.lyricWindow(at: store.presentationTime).current?.text == "Second")
+        #expect(store.lyricsLoadState == .available)
+    }
+
+    @Test("Lyrics loading and unavailable states are distinguishable")
+    func exposesLyricsLoadingState() async throws {
+        let store = PlayerStore(
+            media: RecordingMediaController(),
+            lyrics: FailingLyricsLookup(),
+            favorites: FavoriteLookupStub(statuses: [:])
+        )
+
+        store.apply(snapshot: song(title: "Missing"), now: 100)
+        #expect(store.lyricsLoadState == .loading)
+
+        try await Task.sleep(for: .milliseconds(10))
+        #expect(store.lyricsLoadState == .unavailable)
     }
 
     @Test("Non-QQ media collapses and clears song enrichment")
@@ -183,6 +199,12 @@ private actor FixedLyricsLookup: LyricsLookingUp {
 
     func lyrics(for song: NowPlayingSnapshot) async throws -> LyricsDocument {
         document
+    }
+}
+
+private actor FailingLyricsLookup: LyricsLookingUp {
+    func lyrics(for song: NowPlayingSnapshot) async throws -> LyricsDocument {
+        throw LyricsError.notFound
     }
 }
 

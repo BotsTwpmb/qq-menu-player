@@ -71,12 +71,32 @@ struct LyricsServiceTests {
                 RecordingLyricsProvider(result: .failure(.notFound)),
                 RecordingLyricsProvider(result: .failure(.network))
             ],
-            cache: MemoryLyricsCache()
+            cache: MemoryLyricsCache(),
+            maximumAttempts: 1
         )
 
         await #expect(throws: LyricsError.notFound) {
             try await service.lyrics(for: fixtureSong())
         }
+    }
+
+    @Test("Retries a transient lyrics failure for the current song")
+    func retriesTransientFailure() async throws {
+        let provider = SequencedLyricsProvider(results: [
+            .failure(.network),
+            .success("[00:01.00]recovered")
+        ])
+        let service = LyricsService(
+            providers: [provider],
+            cache: MemoryLyricsCache(),
+            maximumAttempts: 2,
+            retryDelay: .zero
+        )
+
+        let lyrics = try await service.lyrics(for: fixtureSong())
+
+        #expect(lyrics.currentLine(at: 1)?.text == "recovered")
+        #expect(await provider.callCount == 2)
     }
 
     @Test("LRCLIB provider requests song identity and returns synchronized lyrics")
@@ -124,6 +144,36 @@ struct LyricsServiceTests {
         #expect(requests.count == 2)
         #expect(requests[1].url?.query?.contains("songmid=mid-123") == true)
         #expect(requests[1].value(forHTTPHeaderField: "Referer") == "https://y.qq.com/")
+    }
+
+    @Test("QQ Music accepts split artists and a unique album mismatch")
+    func qqMusicProviderToleratesMetadataDifferences() async throws {
+        let encodedLyrics = Data("[00:01.00]你好".utf8).base64EncodedString()
+        let client = ScriptedHTTPClient(responses: [
+            .init(
+                path: "/soso/fcgi-bin/client_search_cp",
+                statusCode: 200,
+                body: #"{"data":{"song":{"list":[{"songmid":"mid-456","songname":"Song","singer":[{"name":"Artist"},{"name":"Guest"}],"albumname":"Catalog Album","interval":180}]}}}"#
+            ),
+            .init(
+                path: "/lyric/fcgi-bin/fcg_query_lyric_new.fcg",
+                statusCode: 200,
+                body: #"{"lyric":"\#(encodedLyrics)"}"#
+            )
+        ])
+        let provider = QQMusicLyricsProvider(client: client)
+        let song = NowPlayingSnapshot(
+            bundleIdentifier: NowPlayingSnapshot.qqMusicBundleIdentifier,
+            playbackState: .playing,
+            title: "Song",
+            artist: "Artist / Guest",
+            album: "Media Album",
+            duration: 180
+        )
+
+        let lyrics = try await provider.fetchLyrics(for: song)
+
+        #expect(lyrics == "[00:01.00]你好")
     }
 
     @Test("Disk cache survives a new cache instance")
@@ -194,5 +244,20 @@ private actor RecordingLyricsProvider: LyricsProvider {
     func fetchLyrics(for song: NowPlayingSnapshot) async throws -> String {
         callCount += 1
         return try result.get()
+    }
+}
+
+private actor SequencedLyricsProvider: LyricsProvider {
+    private var results: [Result<String, LyricsError>]
+    private(set) var callCount = 0
+
+    init(results: [Result<String, LyricsError>]) {
+        self.results = results
+    }
+
+    func fetchLyrics(for song: NowPlayingSnapshot) async throws -> String {
+        callCount += 1
+        guard !results.isEmpty else { throw LyricsError.notFound }
+        return try results.removeFirst().get()
     }
 }
