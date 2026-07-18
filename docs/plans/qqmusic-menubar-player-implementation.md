@@ -1,12 +1,10 @@
 # QQ Music Menu Bar Player Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Build a native Apple-silicon macOS menu-bar mini player for QQ Music that shows a smart expanding now-playing bar and a polished compact control panel with synchronized lyrics and read-only liked status.
 
 **Architecture:** A SwiftPM executable owns an `NSStatusItem` and `NSPopover`, while an observable `PlayerStore` combines three isolated adapters: a bundled MediaRemote process bridge, a cancellable lyrics service, and a read-only QQ Music SQLite favorite lookup. Pure domain/state-machine code remains independent of AppKit so critical behavior is covered with fast unit tests.
 
-**Tech Stack:** Swift 6.1, SwiftUI, AppKit, Foundation, SQLite3, Swift Package Manager, XCTest, `/usr/bin/perl`, bundled `media-control`/`mediaremote-adapter` v0.7.6 (BSD-3-Clause).
+**Tech Stack:** Swift 6.3, SwiftUI, AppKit, Foundation, SQLite3, Swift Package Manager, Swift Testing, `/usr/bin/perl`, bundled `media-control`/`mediaremote-adapter` v0.7.6 (BSD-3-Clause).
 
 ## Global Constraints
 
