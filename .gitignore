@@ -3,5 +3,9 @@
 .DS_Store
 DerivedData/
 .build/
+.swiftpm/
 dist/
 Vendor/MediaControl/
+*.dSYM/
+*.xcuserstate
+xcuserdata/
