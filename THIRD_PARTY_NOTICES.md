@@ -1,6 +1,6 @@
 # Third-party notices
 
-## media-control / mediaremote-adapter 0.7.6
+## media-control / mediaremote-adapter 0.7.7
 
 Copyright (c) 2025 Jonas van den Berg and contributors.
 

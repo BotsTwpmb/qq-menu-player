@@ -6,7 +6,7 @@
 
 无需切回 QQ 音乐主窗口，即可查看当前歌曲、同步歌词并完成常用播放操作。
 
-![macOS](https://img.shields.io/badge/macOS-26.0%2B-black?logo=apple)
+![macOS](https://img.shields.io/badge/macOS-15.0%2B-black?logo=apple)
 ![Swift](https://img.shields.io/badge/Swift-6.2%2B-F05138?logo=swift&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-blue.svg)
 
@@ -26,7 +26,8 @@
 ## 系统要求
 
 - Apple Silicon Mac。
-- macOS 26.0 或更高版本。
+- macOS 15.0 或更高版本。
+- macOS SDK 15.0 或更高版本（Xcode 或 Command Line Tools 均可）。
 - QQ 音乐 macOS 客户端；当前主要在 QQ 音乐 10.3.x 上验证。
 
 ## 从源码构建
@@ -43,7 +44,7 @@ open dist/QQMenuPlayer.app
 
 构建产物位于 `dist/QQMenuPlayer.app`。
 
-`vendor_media_control.sh` 固定获取 `media-control 0.7.6`，并在解包前校验 SHA-256。生成的 `Vendor/MediaControl/` 和 `dist/` 不会提交到 Git。
+`vendor_media_control.sh` 固定获取 `media-control 0.7.7`，并在解包前校验 SHA-256。生成的 `Vendor/MediaControl/` 和 `dist/` 不会提交到 Git。
 
 > 当前构建使用本地 ad-hoc 签名，尚未进行 Apple notarization。首次启动时，macOS 可能要求在“系统设置 → 隐私与安全性”中确认打开。
 
@@ -108,7 +109,7 @@ Sources/
 ## 测试与验证
 
 ```bash
-/opt/homebrew/opt/swift/Swift-6.3.xctoolchain/usr/bin/swift test --disable-sandbox
+PATH="/opt/homebrew/opt/swift/bin:$PATH" swift test --disable-sandbox
 zsh scripts/build_app.sh
 zsh scripts/smoke_test.sh
 codesign --verify --deep --strict --verbose=2 dist/QQMenuPlayer.app
@@ -124,7 +125,7 @@ codesign --verify --deep --strict --verbose=2 dist/QQMenuPlayer.app
 
 ## 第三方组件
 
-媒体控制桥接基于 `media-control / mediaremote-adapter 0.7.6`。完整版权和 BSD 3-Clause License 信息见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+媒体控制桥接基于 `media-control / mediaremote-adapter 0.7.7`。完整版权和 BSD 3-Clause License 信息见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## 参与贡献
 

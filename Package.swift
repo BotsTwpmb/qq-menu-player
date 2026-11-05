@@ -4,7 +4,7 @@ import PackageDescription
 
 let package = Package(
     name: "QQMenuPlayer",
-    platforms: [.macOS(.v26)],
+    platforms: [.macOS(.v15)],
     products: [
         .library(name: "QQMenuPlayer", targets: ["QQMenuPlayer"]),
         .executable(name: "QQMenuPlayerApp", targets: ["QQMenuPlayerApp"])

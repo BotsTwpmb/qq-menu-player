@@ -4,8 +4,8 @@ set -euo pipefail
 project_root="${0:A:h:h}"
 cd "$project_root"
 
-if [[ -x /opt/homebrew/opt/swift/Swift-6.3.xctoolchain/usr/bin/swift ]]; then
-    swift_bin=/opt/homebrew/opt/swift/Swift-6.3.xctoolchain/usr/bin/swift
+if [[ -x /opt/homebrew/opt/swift/bin/swift ]]; then
+    swift_bin=/opt/homebrew/opt/swift/bin/swift
 else
     swift_bin="$(command -v swift)"
 fi
@@ -21,7 +21,13 @@ env \
     CLANG_MODULE_CACHE_PATH="$project_root/.build/clang-cache" \
     "$swift_bin" build --disable-sandbox -c release
 
-binary="$project_root/.build/arm64-apple-macosx/release/QQMenuPlayerApp"
+build_path="$(
+    env \
+        SWIFTPM_MODULECACHE_OVERRIDE="$project_root/.build/swiftpm-cache" \
+        CLANG_MODULE_CACHE_PATH="$project_root/.build/clang-cache" \
+        "$swift_bin" build --show-bin-path --disable-sandbox -c release
+)"
+binary="$build_path/QQMenuPlayerApp"
 app="$project_root/dist/QQMenuPlayer.app"
 
 rm -rf "$app"

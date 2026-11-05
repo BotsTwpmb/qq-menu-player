@@ -1,8 +1,8 @@
 #!/bin/zsh
 set -euo pipefail
 
-version="0.7.6"
-expected_sha="61b1b49fe47ac7722c22e8bfc966c77b95780a75dbf4d6893f90136dccb197b6"
+version="0.7.7"
+expected_sha="055b247273a3170f316a9613c1eee3f1e9fb9ee2fae7a1984a0b399dbfa5355c"
 project_root="${0:A:h:h}"
 destination="$project_root/Vendor/MediaControl"
 
@@ -20,7 +20,7 @@ env -u HOMEBREW_BOTTLE_DOMAIN HOMEBREW_NO_AUTO_UPDATE=1 \
     brew fetch --force-bottle media-control >/dev/null
 
 cache_root="$(brew --cache)"
-archive="$(find "$cache_root/downloads" -maxdepth 1 -type f -name '*media-control--0.7.6.arm64_tahoe.bottle.tar.gz' -print -quit)"
+archive="$(find "$cache_root/downloads" -maxdepth 1 -type f -name '*media-control--0.7.7.arm64_*.bottle.tar.gz' -print -quit)"
 if [[ -z "$archive" ]]; then
     echo "Pinned media-control bottle was not found in the Homebrew cache" >&2
     exit 1
